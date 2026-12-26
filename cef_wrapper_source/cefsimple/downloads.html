@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Descargas</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
+  <style>
+    :root {
+      --bg: #0d0f17;
+      --surface: #13161f;
+      --surface-hover: #1c2030;
+      --border: #262b3d;
+      --accent: #79b8ff;
+      --accent-glow: rgba(121, 184, 255, 0.14);
+      --green: #3fb950;
+      --red: #ff7b72;
+      --text: #e6edf3;
+      --muted: #7b849b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+
+    .search {
+      width: 280px;
+      max-width: 100%;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .search::placeholder { color: var(--muted); }
+
+    .list { display: flex; flex-direction: column; gap: 12px; }
+
+    .item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .item:hover { border-color: #353d57; }
+
+    .icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--accent);
+    }
+
+    .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+
+    .name {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge-ok { color: var(--green); }
+    .badge-run { color: var(--accent); }
+    .badge-err { color: var(--red); }
+
+    .bar {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    .actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: var(--surface-hover); border-color: #3a425e; }
+    .btn-danger { color: var(--red); }
+    .btn-danger:hover { border-color: var(--red); }
+
+    .empty {
+      text-align: center;
+      padding: 56px 20px;
+      color: var(--muted);
+      font-size: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="top">
+      <h1>Descargas</h1>
+      <input id="filterInput" class="search" type="text" placeholder="Buscar descargas..." />
+    </header>
+    <div id="listRoot" class="list"></div>
+  </main>
+
+  <script>
+    const proto = (location.protocol || "").replace(":", "").toLowerCase();
+    const scheme = (proto && proto !== "file" && proto !== "http" && proto !== "https") ? proto : "cefsimple";
+    const root = document.getElementById("listRoot");
+    const filterInput = document.getElementById("filterInput");
+    let items = [];
+    let pollTimer = null;
+
+    function fmtBytes(n) {
+      if (!n || n <= 0) return "0 B";
+      const u = ["B", "KB", "MB", "GB"];
+      let i = 0, v = n;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+    }
+
+    function fmtSpeed(kbps) {
+      if (!kbps || kbps <= 0) return "";
+      if (kbps >= 1000) return `${(kbps / 1000).toFixed(1)} Mbps`;
+      return `${Math.round(kbps)} Kbps`;
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return "";
+      return new Date(ts * 1000).toLocaleString("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    }
+
+    async function cancelDl(id) {
+      await fetch(`${scheme}://api/downloads/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      refresh();
+    }
+
+    async function openFolder(path) {
+      await fetch(`${scheme}://api/downloads/open`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path })
+      });
+    }
+
+    async function launchFile(path) {
+      await fetch(`${scheme}://api/downloads/launch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path })
+      });
+    }
+
+    function render() {
+      const q = (filterInput.value || "").trim().toLowerCase();
+      const list = q
+        ? items.filter(d => (d.name || "").toLowerCase().includes(q) || (d.url || "").toLowerCase().includes(q))
+        : items;
+
+      root.innerHTML = "";
+      if (!list.length) {
+        root.innerHTML = `<div class="empty">${q ? "Sin resultados para esa búsqueda." : "Todavía no hay descargas."}</div>`;
+        return;
+      }
+
+      for (const d of list) {
+        const card = document.createElement("div");
+        card.className = "item";
+
+        const speedStr = d.state === "in_progress" ? fmtSpeed(d.speed_kbps) : "";
+        const stateLabel = d.state === "in_progress"
+          ? `<span class="badge-run">Descargando (${d.percent || 0}%)${speedStr ? ` · ${speedStr}` : ""}</span>`
+          : d.state === "complete"
+            ? `<span class="badge-ok">Completada</span>`
+            : `<span class="badge-err">${d.state === "canceled" ? "Cancelada" : "Interrumpida"}</span>`;
+
+        const sizeStr = d.total_bytes > 0
+          ? (d.state === "in_progress" ? `${fmtBytes(d.received_bytes)} / ${fmtBytes(d.total_bytes)}` : fmtBytes(d.total_bytes))
+          : (d.received_bytes > 0 ? fmtBytes(d.received_bytes) : "");
+
+        card.innerHTML = `
+          <div class="icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>
+            </svg>
+          </div>
+          <div class="info">
+            <div class="name"></div>
+            <div class="sub">${stateLabel}${sizeStr ? `<span>${sizeStr}</span>` : ""}${d.ts ? `<span>${fmtTime(d.ts)}</span>` : ""}</div>
+            ${d.state === "in_progress" ? `<div class="bar"><div class="bar-fill" style="width:${Math.min(100, d.percent || 0)}%"></div></div>` : ""}
+          </div>
+          <div class="actions"></div>
+        `;
+        card.querySelector(".name").textContent = d.name || "Archivo";
+        const acts = card.querySelector(".actions");
+
+        if (d.state === "in_progress" && d.live) {
+          const btn = document.createElement("button");
+          btn.className = "btn btn-danger";
+          btn.textContent = "Cancelar";
+          btn.onclick = () => cancelDl(d.id);
+          acts.appendChild(btn);
+        } else if (d.full_path && d.exists) {
+          const btnOpen = document.createElement("button");
+          btnOpen.className = "btn";
+          btnOpen.style.color = "var(--accent)";
+          btnOpen.textContent = "Abrir";
+          btnOpen.onclick = () => launchFile(d.full_path);
+          acts.appendChild(btnOpen);
+
+          const btnDir = document.createElement("button");
+          btnDir.className = "btn";
+          btnDir.textContent = "Carpeta";
+          btnDir.onclick = () => openFolder(d.full_path);
+          acts.appendChild(btnDir);
+        }
+        root.appendChild(card);
+      }
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch(`${scheme}://api/downloads`);
+        items = res.ok ? await res.json() : [];
+      } catch (_) {
+        items = [];
+      }
+      render();
+      const hasActive = items.some(d => d.state === "in_progress");
+      clearTimeout(pollTimer);
+      if (hasActive) pollTimer = setTimeout(refresh, 900);
+    }
+
+    filterInput.addEventListener("input", render);
+    refresh();
+  </script>
+</body>
+</html>

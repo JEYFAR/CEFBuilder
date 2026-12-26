@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configuración</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
+  <style>
+    :root {
+      --bg: #0d0f17;
+      --surface: #13161f;
+      --surface-2: #181c28;
+      --surface-hover: #1e2333;
+      --border: #262b3d;
+      --accent: #79b8ff;
+      --accent-pill: rgba(121, 184, 255, 0.16);
+      --accent-glow: rgba(121, 184, 255, 0.14);
+      --green: #3fb950;
+      --red: #ff7b72;
+      --text: #e6edf3;
+      --muted: #8b94ab;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky top bar (Chromium style) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 58px;
+      display: grid;
+      grid-template-columns: 256px 1fr 120px;
+      align-items: center;
+      padding: 0 20px;
+      background: rgba(13, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .search-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .search-box {
+      width: 100%;
+      max-width: 560px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .search-box svg { color: var(--muted); flex-shrink: 0; }
+    .search-box input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .search-box input::placeholder { color: var(--muted); }
+
+    /* Main split layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 256px 1fr;
+      min-height: calc(100vh - 58px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      padding: 14px 12px 24px 0;
+      border-right: 1px solid rgba(38, 43, 61, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 9px 16px 9px 22px;
+      border-radius: 0 999px 999px 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+    .nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--accent-pill);
+      color: var(--accent);
+    }
+
+    .nav-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 10px 14px 10px 20px;
+    }
+
+    /* Content pane */
+    .content {
+      padding: 28px 36px 80px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .section { display: none; flex-direction: column; gap: 16px; }
+    .section.active { display: flex; }
+    .content.searching .section { display: flex; margin-bottom: 28px; }
+    .content.searching .section.hidden-by-search { display: none; }
+
+    .sec-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .sub-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 8px 0 -6px 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(38, 43, 61, 0.55);
+    }
+
+    .row:last-child { border-bottom: none; }
+    .row.hidden-row { display: none; }
+    .row.clickable { cursor: pointer; transition: background 0.14s ease; }
+    .row.clickable:hover { background: var(--surface-hover); }
+
+    .row-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .row-label { font-size: 13.5px; font-weight: 500; }
+    .row-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .input, select {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .input-wide { width: 280px; max-width: 52%; }
+    .input-sm { width: 92px; }
+
+    /* Toggle switch */
+    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: #222738; border: 1px solid var(--border);
+      cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px;
+      left: 2px; top: 2px; border-radius: 50%; background: var(--muted);
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .switch input:checked + .slider { background: rgba(121, 184, 255, 0.24); border-color: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+    /* Radio group */
+    .radio-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 18px;
+      border-bottom: 1px solid rgba(38, 43, 61, 0.55);
+      cursor: pointer;
+    }
+    .radio-row:last-child { border-bottom: none; }
+    .radio-row input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+
+    /* Buttons */
+    .btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn:hover { background: var(--accent-pill); border-color: var(--accent); }
+    .btn-danger { color: var(--red); }
+    .btn-danger:hover { background: rgba(255, 123, 114, 0.12); border-color: var(--red); }
+
+    .btn-primary {
+      height: 34px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #0d0f17;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+
+    .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--muted); }
+
+    .about-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px;
+    }
+
+    .about-logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #1b2438 0%, #111522 100%);
+      border: 1px solid var(--border);
+      display: grid; place-items: center;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 26px;
+      background: var(--surface-2);
+      border: 1px solid var(--green);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 760px) {
+      .topbar { grid-template-columns: auto 1fr; }
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 8px; border-right: none; border-bottom: 1px solid var(--border); }
+      .nav-item { border-radius: 999px; width: auto; white-space: nowrap; padding: 7px 12px; }
+      .nav-sep { display: none; }
+      .content { padding: 20px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#79b8ff" stroke-width="1.8" />
+        <path d="M12 3a9 9 0 0 1 7.8 4.5H12a4.5 4.5 0 1 0 4.2 6.1" stroke="#e6edf3" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="12" cy="12" r="2.2" fill="#79b8ff" />
+      </svg>
+      <span>Configuración</span>
+    </div>
+    <div class="search-wrap">
+      <div class="search-box">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input id="searchSettings" type="text" placeholder="Buscar en la configuración" />
+      </div>
+    </div>
+    <div></div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar">
+      <button class="nav-item active" data-sec="privacy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Z"/></svg>
+        Privacidad y seguridad
+      </button>
+      <button class="nav-item" data-sec="appearance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/></svg>
+        Diseño
+      </button>
+      <button class="nav-item" data-sec="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Motor de búsqueda
+      </button>
+      <button class="nav-item" data-sec="startup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+        Al iniciar
+      </button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-sec="languages">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        Idiomas
+      </button>
+      <button class="nav-item" data-sec="downloads">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+        Descargas
+      </button>
+      <button class="nav-item" data-sec="system">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5Z"/></svg>
+        Sistema
+      </button>
+      <button class="nav-item" data-sec="reset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        Restablecer configuración
+      </button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-sec="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="0.8" fill="currentColor"/></svg>
+        Acerca de
+      </button>
+    </nav>
+
+    <main class="content" id="content">
+      <!-- 1. Privacidad y seguridad -->
+      <section class="section active" id="sec-privacy">
+        <div class="sec-title">Privacidad y seguridad</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Borrar caché de navegación y GPU</span>
+              <span class="row-desc">Limpia Cache, Code Cache y GPUCache dentro de userdata/</span>
+            </div>
+            <button class="btn" id="btnClearCache">Borrar caché</button>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Borrar caché local de favicons</span>
+              <span class="row-desc">Elimina los íconos cacheados en la carpeta favicons/ de la app</span>
+            </div>
+            <button class="btn" id="btnClearFavicons">Limpiar íconos</button>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Abrir popups en nueva ventana</span>
+              <span class="row-desc">Intercepta target="_blank" y clic central en lugar de abrir ventanas sueltas</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="f_popups" /><span class="slider"></span></label>
+          </div>
+          <div class="row clickable" id="rowOpenHistory">
+            <div class="row-meta">
+              <span class="row-label">Ver historial de navegación</span>
+              <span class="row-desc">Consulta las páginas guardadas en la base SQLite de Chromium</span>
+            </div>
+            <span class="mono">Ctrl+H ›</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Diseño -->
+      <section class="section" id="sec-appearance">
+        <div class="sec-title">Diseño</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Mostrar barra de navegación</span>
+              <span class="row-desc">Botones Atrás, Adelante, Recargar, barra de direcciones y menú ⋮ (al reiniciar)</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="f_navbar" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Menú contextual oscuro personalizado</span>
+              <span class="row-desc">Usa context_menu.py con animaciones GDI+ en vez del menú Alloy nativo (al reiniciar)</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="f_custom_context_menu" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Permitir pantalla completa HTML5</span>
+              <span class="row-desc">Habilita fullscreen sin bordes para videos y juegos</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="f_fullscreen" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Título de la ventana</span>
+              <span class="row-desc">Nombre inicial antes de que cargue una página</span>
+            </div>
+            <input class="input input-wide" type="text" id="window_title" />
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Tamaño inicial de ventana</span>
+              <span class="row-desc">Ancho × Alto en píxeles</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input class="input input-sm" type="number" id="width" min="320" max="7680" />
+              <span style="color:var(--muted);">×</span>
+              <input class="input input-sm" type="number" id="height" min="240" max="4320" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Motor de búsqueda -->
+      <section class="section" id="sec-search">
+        <div class="sec-title">Motor de búsqueda</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Motor de búsqueda usado en la barra de direcciones</span>
+              <span class="row-desc">Se usa cuando escribes texto que no es una URL</span>
+            </div>
+            <select id="search_engine">
+              <option value="google">Google</option>
+              <option value="duckduckgo">DuckDuckGo</option>
+              <option value="bing">Bing</option>
+              <option value="brave">Brave Search</option>
+              <option value="ecosia">Ecosia</option>
+              <option value="custom">Personalizado...</option>
+            </select>
+          </div>
+          <div class="row" id="customSearchRow" style="display:none;">
+            <div class="row-meta">
+              <span class="row-label">URL de búsqueda personalizada</span>
+              <span class="row-desc">Usa {q} donde va el texto buscado (ej. https://kagi.com/search?q={q})</span>
+            </div>
+            <input class="input input-wide" type="text" id="custom_search_url" placeholder="https://...?q={q}" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Al iniciar -->
+      <section class="section" id="sec-startup">
+        <div class="sec-title">Al iniciar</div>
+        <div class="card">
+          <label class="radio-row">
+            <input type="radio" name="startup_mode" value="newtab" id="startup_newtab" />
+            <div class="row-meta">
+              <span class="row-label">Abrir la página Nueva pestaña</span>
+              <span class="row-desc" id="newtabSchemeHint">cefsimple://newtab</span>
+            </div>
+          </label>
+          <label class="radio-row">
+            <input type="radio" name="startup_mode" value="custom" id="startup_custom" />
+            <div class="row-meta" style="flex:1;">
+              <span class="row-label">Abrir una página específica</span>
+              <input class="input" style="margin-top:6px;width:100%;max-width:420px;" type="text" id="start_url" placeholder="https://..." />
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <!-- 5. Idiomas -->
+      <section class="section" id="sec-languages">
+        <div class="sec-title">Idiomas</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Idioma preferido del navegador (locale)</span>
+              <span class="row-desc">Se envía en Accept-Language y menús internos de Chromium (al reiniciar)</span>
+            </div>
+            <select id="locale">
+              <option value="es-419">Español (Latinoamérica) — es-419</option>
+              <option value="es-ES">Español (España) — es-ES</option>
+              <option value="en-US">English (US) — en-US</option>
+              <option value="pt-BR">Português (Brasil) — pt-BR</option>
+              <option value="fr-FR">Français — fr-FR</option>
+              <option value="de-DE">Deutsch — de-DE</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Descargas -->
+      <section class="section" id="sec-downloads">
+        <div class="sec-title">Descargas</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Ubicación de descarga automática</span>
+              <span class="row-desc">Carpeta relativa o absoluta donde se guardan los archivos cuando no pregunta</span>
+            </div>
+            <input class="input input-wide" type="text" id="download_dir" placeholder="Ej. downloads o C:\Users\...\Downloads" />
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Preguntar ubicación antes de descargar</span>
+              <span class="row-desc">Muestra el diálogo nativo "Guardar como" de Windows en cada descarga</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="ask_download_location" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Registrar descargas</span>
+              <span class="row-desc">Habilita seguimiento de progreso en vivo en Descargas (Ctrl+J)</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="f_downloads_log" /><span class="slider"></span></label>
+          </div>
+          <div class="row clickable" id="rowOpenDownloads">
+            <div class="row-meta">
+              <span class="row-label">Abrir administrador de descargas</span>
+              <span class="row-desc">Ver descargas activas e historial completado</span>
+            </div>
+            <span class="mono">Ctrl+J ›</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Sistema -->
+      <section class="section" id="sec-system">
+        <div class="sec-title">Sistema</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Usar aceleración de gráficos cuando esté disponible</span>
+              <span class="row-desc">Preferencia guardada en app_config.json para GPU / WebGL</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="hardware_acceleration" /><span class="slider"></span></label>
+          </div>
+          <div class="row clickable" id="rowOpenProxy">
+            <div class="row-meta">
+              <span class="row-label">Abre la configuración de proxy de tu computadora</span>
+              <span class="row-desc">Abre Configuración de red y proxy de Windows</span>
+            </div>
+            <span class="mono">↗</span>
+          </div>
+          <div class="row clickable" id="rowOpenConfigDir">
+            <div class="row-meta">
+              <span class="row-label">Abrir carpeta de configuración de la app</span>
+              <span class="row-desc mono" id="cfgPathLabel"></span>
+            </div>
+            <span class="mono">↗</span>
+          </div>
+        </div>
+
+        <div class="sub-title">Diagnóstico interno de Chromium</div>
+        <div class="card" id="diagLinks"></div>
+      </section>
+
+      <!-- 8. Restablecer configuración -->
+      <section class="section" id="sec-reset">
+        <div class="sec-title">Restablecer configuración</div>
+        <div class="card">
+          <div class="row">
+            <div class="row-meta">
+              <span class="row-label">Restablecer la configuración a los valores predeterminados originales</span>
+              <span class="row-desc">Restaura app_config.json a sus valores de fábrica sin borrar tu historial ni cookies</span>
+            </div>
+            <button class="btn btn-danger" id="btnReset">Restablecer</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Acerca de -->
+      <section class="section" id="sec-about">
+        <div class="sec-title" id="aboutTitle">Acerca de CEF Simple</div>
+        <div class="card">
+          <div class="about-hero">
+            <div class="about-logo">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="#79b8ff" stroke-width="1.8" />
+                <path d="M12 3a9 9 0 0 1 7.8 4.5H12a4.5 4.5 0 1 0 4.2 6.1" stroke="#e6edf3" stroke-width="1.8" stroke-linecap="round" />
+                <circle cx="12" cy="12" r="2.2" fill="#79b8ff" />
+              </svg>
+            </div>
+            <div>
+              <div style="font-size:17px;font-weight:600;" id="aboutName">CEF Simple</div>
+              <div class="row-desc" id="aboutCef">CEF 154 / Chromium</div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="row-label">Esquema de aplicación</span>
+            <span class="mono" id="aboutScheme"></span>
+          </div>
+          <div class="row">
+            <span class="row-label">Entorno</span>
+            <span class="mono" id="aboutEnv"></span>
+          </div>
+          <div class="row clickable" id="rowOpenVersion">
+            <span class="row-label">Detalles completos de versión</span>
+            <span class="mono" id="aboutVersionLink">↗</span>
+          </div>
+          <div class="row clickable" id="rowOpenCredits">
+            <span class="row-label">Licencias de software de código abierto</span>
+            <span class="mono" id="aboutCreditsLink">↗</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">Guardado</div>
+
+  <script>
+    const proto = (location.protocol || "").replace(":", "").toLowerCase();
+    const scheme = (proto && proto !== "file" && proto !== "http" && proto !== "https") ? proto : "cefsimple";
+    const toast = document.getElementById("toast");
+    const content = document.getElementById("content");
+    let saveDebounce = null;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove("show"), 2000);
+    }
+
+    // Navegación sidebar
+    const navButtons = [...document.querySelectorAll(".nav-item")];
+    const sections = [...document.querySelectorAll(".section")];
+    function selectSection(id) {
+      document.getElementById("searchSettings").value = "";
+      content.classList.remove("searching");
+      sections.forEach(s => { s.classList.remove("hidden-by-search"); s.classList.toggle("active", s.id === `sec-${id}`); });
+      document.querySelectorAll(".row").forEach(r => r.classList.remove("hidden-row"));
+      navButtons.forEach(b => b.classList.toggle("active", b.dataset.sec === id));
+    }
+    navButtons.forEach(b => b.addEventListener("click", () => selectSection(b.dataset.sec)));
+
+    // Buscador en vivo estilo Chromium
+    document.getElementById("searchSettings").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        const activeBtn = document.querySelector(".nav-item.active");
+        selectSection(activeBtn ? activeBtn.dataset.sec : "privacy");
+        return;
+      }
+      content.classList.add("searching");
+      sections.forEach(sec => {
+        let hits = 0;
+        sec.querySelectorAll(".row, .radio-row").forEach(row => {
+          const match = row.textContent.toLowerCase().includes(q);
+          row.classList.toggle("hidden-row", !match);
+          if (match) hits++;
+        });
+        sec.classList.toggle("hidden-by-search", hits === 0);
+      });
+    });
+
+    // Enlaces internos
+    document.getElementById("newtabSchemeHint").textContent = `${scheme}://newtab`;
+    document.getElementById("rowOpenHistory").onclick = () => location.href = `${scheme}://history/`;
+    document.getElementById("rowOpenDownloads").onclick = () => location.href = `${scheme}://downloads/`;
+    document.getElementById("rowOpenProxy").onclick = () => fetch(`${scheme}://api/settings/open-proxy`, { method: "POST" });
+    document.getElementById("rowOpenConfigDir").onclick = () => fetch(`${scheme}://api/settings/open-config-dir`, { method: "POST" });
+
+    function openInternal(url) {
+      fetch(`${scheme}://api/navigate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url })
+      });
+    }
+
+    document.getElementById("diagLinks").innerHTML = [
+      ["GPU y aceleración gráfica", `${scheme}://gpu`],
+      ["Red y sockets (net-internals)", `${scheme}://net`],
+      ["Audio y video (media-internals)", `${scheme}://media`],
+      ["Procesos activos (process-internals)", `${scheme}://processes`]
+    ].map(([lbl, url]) => `<div class="row clickable" onclick="openInternal('${url}')"><span class="row-label">${lbl}</span><span class="mono">${url} ↗</span></div>`).join("");
+
+    function collectPayload() {
+      const isNewtab = document.getElementById("startup_newtab").checked;
+      const customStart = document.getElementById("start_url").value.trim();
+      return {
+        start_url: isNewtab ? `${scheme}://newtab` : (customStart || `${scheme}://newtab`),
+        window_title: document.getElementById("window_title").value,
+        width: Number(document.getElementById("width").value) || 1024,
+        height: Number(document.getElementById("height").value) || 768,
+        locale: document.getElementById("locale").value,
+        download_dir: document.getElementById("download_dir").value,
+        ask_download_location: document.getElementById("ask_download_location").checked,
+        search_engine: document.getElementById("search_engine").value,
+        custom_search_url: document.getElementById("custom_search_url").value,
+        hardware_acceleration: document.getElementById("hardware_acceleration").checked,
+        features: {
+          navbar: document.getElementById("f_navbar").checked,
+          custom_context_menu: document.getElementById("f_custom_context_menu").checked,
+          popups: document.getElementById("f_popups").checked,
+          fullscreen: document.getElementById("f_fullscreen").checked,
+          downloads_log: document.getElementById("f_downloads_log").checked
+        }
+      };
+    }
+
+    async function saveNow() {
+      const res = await fetch(`${scheme}://api/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectPayload())
+      });
+      showToast(res.ok ? "Configuración guardada" : "Error al guardar");
+    }
+
+    function scheduleSave() {
+      clearTimeout(saveDebounce);
+      saveDebounce = setTimeout(saveNow, 450);
+    }
+
+    function applySettings(s) {
+      document.getElementById("cfgPathLabel").textContent = s.config_path || "";
+      document.getElementById("window_title").value = s.window_title || "";
+      document.getElementById("width").value = s.width || 1024;
+      document.getElementById("height").value = s.height || 768;
+      document.getElementById("locale").value = s.locale || "es-419";
+      document.getElementById("download_dir").value = s.download_dir || "";
+      document.getElementById("ask_download_location").checked = !!s.ask_download_location;
+      document.getElementById("hardware_acceleration").checked = s.hardware_acceleration !== false;
+
+      const eng = s.search_engine || "google";
+      document.getElementById("search_engine").value = eng;
+      document.getElementById("custom_search_url").value = s.custom_search_url || "";
+      document.getElementById("customSearchRow").style.display = eng === "custom" ? "flex" : "none";
+
+      const su = (s.start_url || "").trim();
+      const isNewtab = !su || su.toLowerCase().startsWith(`${scheme}://newtab`) || su.toLowerCase().startsWith(`${scheme}://home`);
+      document.getElementById("startup_newtab").checked = isNewtab;
+      document.getElementById("startup_custom").checked = !isNewtab;
+      document.getElementById("start_url").value = isNewtab ? "" : su;
+
+      const f = s.features || {};
+      document.getElementById("f_navbar").checked = !!f.navbar;
+      document.getElementById("f_custom_context_menu").checked = !!f.custom_context_menu;
+      document.getElementById("f_popups").checked = !!f.popups;
+      document.getElementById("f_fullscreen").checked = !!f.fullscreen;
+      document.getElementById("f_downloads_log").checked = !!f.downloads_log;
+    }
+
+    // Auto-guardado en cambios (como Chromium)
+    document.querySelectorAll('input[type="checkbox"], input[type="radio"], select').forEach(el => {
+      el.addEventListener("change", () => {
+        if (el.id === "search_engine") {
+          document.getElementById("customSearchRow").style.display = el.value === "custom" ? "flex" : "none";
+        }
+        saveNow();
+      });
+    });
+    document.querySelectorAll('#window_title, #width, #height, #download_dir, #start_url, #custom_search_url').forEach(el => {
+      el.addEventListener("input", () => {
+        if (el.id === "start_url" && el.value.trim()) {
+          document.getElementById("startup_custom").checked = true;
+        }
+        scheduleSave();
+      });
+    });
+
+    // Acciones
+    document.getElementById("btnClearCache").onclick = async () => {
+      const r = await fetch(`${scheme}://api/settings/clear-data`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cache: true })
+      });
+      showToast(r.ok ? "Caché limpiada" : "Error al limpiar caché");
+    };
+    document.getElementById("btnClearFavicons").onclick = async () => {
+      const r = await fetch(`${scheme}://api/settings/clear-data`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favicons: true })
+      });
+      showToast(r.ok ? "Caché de favicons eliminada" : "Error");
+    };
+    document.getElementById("btnReset").onclick = async () => {
+      if (!confirm("¿Restablecer app_config.json a sus valores predeterminados?")) return;
+      const r = await fetch(`${scheme}://api/settings/reset`, { method: "POST" });
+      if (r.ok) {
+        const d = await r.json();
+        if (d.settings) applySettings(d.settings);
+        showToast("Configuración restablecida");
+      }
+    };
+
+    // Cargar configuración y Acerca de
+    Promise.all([
+      fetch(`${scheme}://api/settings`).then(r => r.ok ? r.json() : null),
+      fetch(`${scheme}://api/about`).then(r => r.ok ? r.json() : null)
+    ]).then(([s, about]) => {
+      if (s) applySettings(s);
+      if (about) {
+        document.getElementById("aboutTitle").textContent = `Acerca de ${about.window_title || about.app_name}`;
+        document.getElementById("aboutName").textContent = about.window_title || about.app_name;
+        document.getElementById("aboutCef").textContent = about.cef_version;
+        document.getElementById("aboutScheme").textContent = `${about.scheme}://`;
+        document.getElementById("aboutEnv").textContent = `Python ${about.python_version} · ${about.os}`;
+        document.getElementById("aboutVersionLink").textContent = `${about.scheme}://version ↗`;
+        document.getElementById("aboutCreditsLink").textContent = `${about.scheme}://credits ↗`;
+        document.getElementById("rowOpenVersion").onclick = () => openInternal(`${about.scheme}://version`);
+        document.getElementById("rowOpenCredits").onclick = () => openInternal(`${about.scheme}://credits`);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# CEF downloads, build artifacts & runtime output
+cef_build/
+output/
+ninja.exe
+ninja
+
+# Local user preferences / builder state
+builder_profile.json
+builder_sources.json
+userdata/
+favicons/
+
+# Compiled C/C++ intermediates & binaries
+*.obj
+*.o
+*.res
+*.exp
+*.lib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.log
+*.d
+.ninja_deps
+.ninja_log
+build.ninja
+
+# Python & packaging artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.spec
+build/
+dist/
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

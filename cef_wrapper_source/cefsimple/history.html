@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historial</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
+  <style>
+    :root {
+      --bg: #0d0f17;
+      --surface: #13161f;
+      --surface-hover: #1c2030;
+      --border: #262b3d;
+      --accent: #79b8ff;
+      --accent-glow: rgba(121, 184, 255, 0.14);
+      --text: #e6edf3;
+      --muted: #7b849b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .search {
+      width: 280px;
+      max-width: 100%;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .search:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .search::placeholder { color: var(--muted); }
+
+    .group-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 22px 0 10px 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      text-decoration: none;
+      color: var(--text);
+      border-bottom: 1px solid rgba(38, 43, 61, 0.55);
+      transition: background 0.14s ease;
+    }
+
+    .row:last-child { border-bottom: none; }
+    .row:hover { background: var(--surface-hover); }
+
+    .fav {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      overflow: hidden;
+    }
+
+    .fav img {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+    }
+
+    .meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .title {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .url {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .time {
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 56px 20px;
+      color: var(--muted);
+      font-size: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="top">
+      <h1>Historial</h1>
+      <input id="filterInput" class="search" type="text" placeholder="Buscar en el historial..." autofocus />
+    </header>
+    <div id="listRoot"></div>
+  </main>
+
+  <script>
+    const proto = (location.protocol || "").replace(":", "").toLowerCase();
+    const scheme = (proto && proto !== "file" && proto !== "http" && proto !== "https") ? proto : "cefsimple";
+    let entries = [];
+    const root = document.getElementById("listRoot");
+    const filterInput = document.getElementById("filterInput");
+
+    function dayLabel(ts) {
+      const d = new Date((ts || 0) * 1000);
+      const now = new Date();
+      const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const diffDays = Math.round((startToday - startDay) / 86400000);
+      if (diffDays === 0) return "Hoy";
+      if (diffDays === 1) return "Ayer";
+      return d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    }
+
+    function timeLabel(ts) {
+      const d = new Date((ts || 0) * 1000);
+      return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function getHost(raw) {
+      try { return new URL(raw).hostname.toLowerCase(); } catch (_) { return ""; }
+    }
+
+    function render(query) {
+      const q = (query || "").trim().toLowerCase();
+      const filtered = q
+        ? entries.filter(e =>
+            (e.title || "").toLowerCase().includes(q) ||
+            (e.display_url || e.url || "").toLowerCase().includes(q)
+          )
+        : entries;
+
+      root.innerHTML = "";
+      if (!filtered.length) {
+        root.innerHTML = `<div class="empty">${q ? "Sin resultados para esa búsqueda." : "Todavía no hay páginas en el historial."}</div>`;
+        return;
+      }
+
+      const groups = new Map();
+      for (const item of filtered) {
+        const key = dayLabel(item.ts);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+      }
+
+      for (const [label, items] of groups.entries()) {
+        const h = document.createElement("div");
+        h.className = "group-title";
+        h.textContent = label;
+        root.appendChild(h);
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        for (const item of items) {
+          const a = document.createElement("a");
+          a.className = "row";
+          a.href = item.url;
+
+          const fav = document.createElement("div");
+          fav.className = "fav";
+          const host = getHost(item.url);
+          if (host) {
+            const img = document.createElement("img");
+            img.src = `${scheme}://favicon/${encodeURIComponent(host)}`;
+            img.onerror = () => { fav.textContent = (item.title || host).charAt(0).toUpperCase(); };
+            fav.appendChild(img);
+          } else {
+            fav.textContent = "✦";
+          }
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent = item.title || item.display_url || item.url;
+
+          const url = document.createElement("div");
+          url.className = "url";
+          url.textContent = item.display_url || item.url;
+
+          meta.append(title, url);
+
+          const tm = document.createElement("div");
+          tm.className = "time";
+          tm.textContent = timeLabel(item.ts);
+
+          a.append(fav, meta, tm);
+          card.appendChild(a);
+        }
+
+        root.appendChild(card);
+      }
+    }
+
+    filterInput.addEventListener("input", () => render(filterInput.value));
+
+    fetch(`${scheme}://api/history`)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => { entries = Array.isArray(data) ? data : []; render(filterInput.value); })
+      .catch(() => { entries = []; render(filterInput.value); });
+  </script>
+</body>
+</html>

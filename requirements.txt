@@ -1,0 +1,2 @@
+# TUI interactiva para build.py (opcional; build.py --cli funciona sin dependencias)
+textual>=0.80.0
