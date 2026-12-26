@@ -6,7 +6,7 @@
 
 ## 1. Modelo de procesos
 
-Chromium es multiproceso. Como el host es Python (`python.exe` o un ejecutable de PyInstaller), CEF no puede relanzar Python como subproceso renderer/GPU limpiamente. CEFBuilder usa el modelo bootstrap de CEF:
+Chromium es multiproceso. Como el host es Python (`python.exe` o un ejecutable empaquetado), CEF necesita un ejecutable Win32 ligero para sus subprocesos renderer/GPU/utility. CEFBuilder compila su propio **`cef_helper.exe` nativo de ~53 KB** (reemplazando el `bootstrap.exe` de 4.1 MB de CEF manteniendo 100% aceleración GPU Direct3D 11 por hardware):
 
 ```
 ┌───────────────────────────────────────────────────────┐
@@ -18,13 +18,17 @@ Chromium es multiproceso. Como el host es Python (`python.exe` o un ejecutable d
                    │ lanza (browser_subprocess_path)
                    ▼
 ┌───────────────────────────────────────────────────────┐
-│  cef_wrapper.exe (bootstrap.exe de CEF renombrado)    │
-│   └─ carga cef_wrapper.dll -> RunWinMain()            │
+│  cef_helper.exe (~53 KB helper C++ propio)            │
+│   ├─ Manifiesto Win10/11 + PerMonitorV2 + stack 8 MB  │
+│   ├─ carga chrome_elf.dll PRIMERO (hooks GPU hardware)│
+│   └─ carga cef_wrapper.dll -> cefwrapper_execute_process()
 │      ├─ --type=renderer                               │
-│      ├─ --type=gpu-process                            │
+│      ├─ --type=gpu-process (Direct3D 11 / ANGLE)      │
 │      └─ --type=utility / network                      │
 └───────────────────────────────────────────────────────┘
 ```
+
+- **Por qué `cef_helper.exe` mantiene la GPU por hardware sin `bootstrap.exe`:** embebe manifiesto de compatibilidad Windows 10/11 (`supportedOS` + `maxversiontested 10.0.18362.0`), carga `chrome_elf.dll` antes que `cef_wrapper.dll`/`libcef.dll`, enlaza con `/STACK:8388608`, exporta `NvOptimusEnablement` / `AmdPowerXpressRequestHighPerformance` e invoca `CefExecuteProcess` con `new SimpleApp()` (conservando los esquemas URL propios). Puedes personalizar libremente su ícono, versión, nombre (`host.set_subprocess_path(...)`), o incluso embeber `python313.dll` dentro de un único lanzador `.exe` propio que salga en C++ al detectar `--type=`.
 
 - **Un solo Browser Process y bloqueo de relanzamiento:** `cefwrapper_initialize()` se llama una única vez. Abrir pestañas o ventanas nuevas crea más vistas `CefBrowser` dentro del **mismo** proceso (compartiendo `root_cache_path`, cookies, GPU y red). Si se lanza por accidente una segunda instancia contra la misma carpeta de caché, `SimpleApp::OnAlreadyRunningAppRelaunch` intercepta el relanzamiento de `ProcessSingleton`, restaura/enfoca la ventana existente y devuelve `true` para que Chromium nunca abra una ventana suelta de Chrome UI.
 - **Estilo Alloy:** cada browser hijo fija `window_info.runtime_style = CEF_RUNTIME_STYLE_ALLOY` para evitar que CEF 154+ inyecte UI de Chrome o comandos de menú propios de Chrome (*"Abrir en nueva ventana"*, *"Incógnito"*).
@@ -35,11 +39,12 @@ Chromium es multiproceso. Como el host es Python (`python.exe` o un ejecutable d
 
 | Archivo | Responsabilidad |
 | --- | --- |
-| `cef_wrapper.h` | ABI pública C: todos los `typedef`s de callbacks y los 49 exports `CEF_API` (incluyendo `cefwrapper_get_version`, esquemas propios, streaming y CORS). |
+| `cef_wrapper.h` | ABI pública C: todos los `typedef`s de callbacks y los 51 exports `CEF_API` (incluyendo `cefwrapper_get_version`, `cefwrapper_set_subprocess_path`, `cefwrapper_execute_process`, esquemas propios, streaming y CORS). |
 | `wrapper_state.h/.cpp` | Estado interno (`g_map`, `g_map_mutex`, contadores atómicos, punteros atómicos a callbacks, descargas activas, switches CLI extra, `RunOnUI`, `RunFrameAction`). |
 | `cef_handlers.h/.cpp` | `SimpleApp` (`OnBeforeCommandLineProcessing`, `OnRegisterCustomSchemes`, `OnBeforeChildProcessLaunch` propagando `--cef-custom-schemes`, `OnContextInitialized`, `OnAlreadyRunningAppRelaunch`), `CustomSchemeResourceHandler`, `StreamSchemeResourceHandler` (`std::thread` dedicado por stream + protección anti-CSRF por `Origin`), `SimpleLifeSpanHandler`, `SimpleDisplayHandler`, `SimpleLoadHandler`, `SimpleKeyboardHandler`, `SimpleRequestHandler`, `SimpleContextMenuHandler`, `SimpleDownloadHandler`, `SimpleClient`. |
 | `cef_window.cpp` | Ventanas Win32 (`cefwrapper_resize_browser`, `cefwrapper_set_fullscreen`, `cefwrapper_set_focus`, `cefwrapper_is_fullscreen`). |
-| `cef_exports.cpp` | Exports `extern "C"` de ciclo de vida/versión/navegación/edición/descargas, `RunWinMain` (bootstrap pasando `SimpleApp`) y `DllMain`. |
+| `cef_exports.cpp` | Exports `extern "C"` de ciclo de vida/versión/subprocesos/navegación/edición/descargas, `RunWinMain` (respaldo bootstrap) y `DllMain`. |
+| `helper/cef_helper.cpp` + `.rc` + `.manifest` | Helper de subprocesos propio de ~53 KB (precarga `chrome_elf.dll`, manifiesto Win10/11 + PerMonitorV2, ícono y versión propios, llama `cefwrapper_execute_process`). |
 | `thisdll.h` / `version.rc` | Recurso de metadatos y versión de la DLL (parcheado automáticamente desde `include/cef_version.h` por `builder_core.py`). |
 
 ---
@@ -61,7 +66,7 @@ Todos los demos (`cefsimple/win32/`, `cefsimple/qt/`, `cefsimple/wx/`) separan c
 
 ```
 output/
-├── cef_wrapper.dll / cef_wrapper.exe / libcef.dll / *.pak / locales/
+├── cef_wrapper.dll / cef_helper.exe / libcef.dll / *.pak / locales/
 ├── cef_bindings.py
 ├── browser_widget.py           # Exportado cuando usas PySide6 (Qt)
 ├── app_config.py

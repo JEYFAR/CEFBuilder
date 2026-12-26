@@ -60,11 +60,11 @@ Qué hace **`2 · Compilar`** automáticamente:
 1. **Parchea `cmake/cef_variables.cmake` de CEF:** cambia `"/MT"` por `"/MD"` para coincidir con el CRT dinámico de Python, desactiva `/WX` y agrega supresiones de warnings para `clang-cl`.
 2. **Compila `libcef_dll_wrapper.lib` (Ninja incremental):** evita re-configurar CMake cuando `build.ninja` y `CMakeCache.txt` ya coinciden con el compilador y tipo de build activos.
 3. **Parchea automáticamente `thisdll.h`:** lee `CEF_VERSION_MAJOR/MINOR/PATCH` desde `include/cef_version.h` del CEF activo para que `version.rc` y `cef_wrapper.dll` lleven siempre la versión exacta.
-4. **Compila `cef_wrapper.dll` en paralelo e incremental con Ninja:**
-   - Genera `<cef_dir>/build/cef_wrapper_<config>/build.ninja` con `deps = msvc` (`/showIncludes`) para compilar todos los `*.cpp` y `version.rc` en paralelo y detectar cambios en headers automáticamente.
+4. **Compila `cef_wrapper.dll` + `cef_helper.exe` propio (~53 KB) en paralelo e incremental con Ninja:**
+   - Genera `<cef_dir>/build/cef_wrapper_<config>/build.ninja` con `deps = msvc` (`/showIncludes`) para compilar todos los `*.cpp`, `version.rc` y `helper/cef_helper.cpp` + `helper/cef_helper.rc` (con manifiesto Win10/11 + `logo.ico` + `/STACK:8388608`) en paralelo y detectar cambios en headers automáticamente.
    - Los archivos intermedios (`.obj`, `.res`, `.exp`, `.ninja_deps`) quedan aislados por versión de CEF y config dentro de `<cef_dir>/build/`, manteniendo limpia tu carpeta `output/`.
    - Recompilaciones sin cambios tardan ~2 s (`ninja: no work to do.`).
-5. **Sincronización diferencial de runtime y módulos:** copia solo los binarios que cambiaron (`libcef.dll`, `chrome_elf.dll`, `snapshot_blob.bin` / `v8_context_snapshot.bin`, `.pak`, `locales/`, `bootstrap.exe` → `cef_wrapper.exe`), elimina archivos obsoletos de otras versiones y exporta los bindings, módulos y demo configurados.
+5. **Sincronización diferencial de runtime y módulos:** copia solo los binarios que cambiaron (`libcef.dll`, `chrome_elf.dll`, `snapshot_blob.bin` / `v8_context_snapshot.bin`, `.pak`, `locales/`), usa tu `cef_helper.exe` propio en lugar del `bootstrap.exe` de 4.1 MB, elimina archivos obsoletos de otras versiones y exporta los bindings, módulos y demo configurados.
 
 ---
 

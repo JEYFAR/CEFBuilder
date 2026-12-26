@@ -92,6 +92,8 @@ _SIGNATURES = [
     ("cefwrapper_do_message_loop_work", [], None),
     ("cefwrapper_shutdown", [], None),
     ("cefwrapper_get_version", [], ctypes.c_char_p),
+    ("cefwrapper_set_subprocess_path", [ctypes.c_wchar_p], None),
+    ("cefwrapper_execute_process", [ctypes.c_void_p], ctypes.c_int),
     ("cefwrapper_create_browser", [ctypes.c_uint64, ctypes.c_char_p, ctypes.c_int, ctypes.c_int], ctypes.c_int),
     ("cefwrapper_create_browser_ex", [ctypes.c_uint64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_char_p], ctypes.c_int),
     ("cefwrapper_destroy_browser", [ctypes.c_uint64], None),
@@ -327,6 +329,16 @@ class CEFHost:
         if self.lib and hasattr(self.lib, "cefwrapper_get_version"):
             return decode_cstr(self.lib.cefwrapper_get_version())
         return ""
+
+    def set_subprocess_path(self, exe_path: str):
+        """Fija un ejecutable subproceso personalizado (llamar antes de initialize())."""
+        if self.lib and hasattr(self.lib, "cefwrapper_set_subprocess_path"):
+            self.lib.cefwrapper_set_subprocess_path(exe_path or "")
+
+    def execute_process(self, hinstance: int = 0) -> int:
+        if self.lib and hasattr(self.lib, "cefwrapper_execute_process"):
+            return int(self.lib.cefwrapper_execute_process(ctypes.c_void_p(int(hinstance or 0))))
+        return -1
 
     def set_download_dir(self, dir_path: str):
         if self.lib and hasattr(self.lib, "cefwrapper_set_download_dir"):

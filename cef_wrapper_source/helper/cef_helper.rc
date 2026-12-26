@@ -1,0 +1,41 @@
+// cef_helper.rc - Recursos, manifiesto Win10/11 e ícono para cef_helper.exe
+
+#include <windows.h>
+#include "../thisdll.h"
+
+1 24 "cef_helper.manifest"
+1 ICON "../cefsimple/assets/logo.ico"
+
+#define VER_FILEVERSION             CEF_VERSION_MAJOR, CEF_VERSION_MINOR, CEF_VERSION_PATCH, 0
+#define VER_FILEVERSION_STR         CEF_VERSION_STR
+#define VER_PRODUCTVERSION          CEF_VERSION_MAJOR, CEF_VERSION_MINOR, CEF_VERSION_PATCH, 0
+#define VER_PRODUCTVERSION_STR      CEF_VERSION_STR
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     VER_FILEVERSION
+PRODUCTVERSION  VER_PRODUCTVERSION
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS__WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904E4"
+        BEGIN
+            VALUE "CompanyName",      "Jeyfar"
+            VALUE "FileDescription",  "CEF Subprocess Helper"
+            VALUE "FileVersion",      VER_FILEVERSION_STR
+            VALUE "InternalName",     "cef_helper"
+            VALUE "LegalCopyright",   "Copyright (C) 2026 Jeyfar"
+            VALUE "OriginalFilename", "cef_helper.exe"
+            VALUE "ProductName",      "CEFBuilder Subprocess Helper"
+            VALUE "ProductVersion",   VER_PRODUCTVERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04E4
+    END
+END

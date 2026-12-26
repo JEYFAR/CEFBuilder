@@ -918,15 +918,22 @@ class BuilderCore:
             raise RuntimeError("No se encontró libcef_dll_wrapper.lib para enlazar cef_wrapper.dll.")
 
         source_rc = self.source_dir / "version.rc"
+        helper_dir = self.source_dir / "helper"
+        helper_cpp = helper_dir / "cef_helper.cpp"
+        helper_rc = helper_dir / "cef_helper.rc"
+        has_helper = helper_cpp.is_file()
+
         libcef_lib = self.cef_dir / config / "libcef.lib"
         dll_out = self.output_dir / "cef_wrapper.dll"
         lib_out = self.output_dir / "cef_wrapper.lib"
+        helper_out = self.output_dir / "cef_helper.exe"
 
         # Carpeta de caché incremental aislada por versión de CEF + config (no ensucia output/)
         cache_dir = self.cef_dir / "build" / f"cef_wrapper_{config.lower()}"
         cache_dir.mkdir(parents=True, exist_ok=True)
         staged_dll = cache_dir / "cef_wrapper.dll"
         staged_lib = cache_dir / "cef_wrapper.lib"
+        staged_helper = cache_dir / "cef_helper.exe"
 
         if self.ninja_exe:
             self.set_status(f"Compilando {len(cpp_sources)} módulos C++ (Ninja incremental)...")
@@ -961,10 +968,10 @@ class BuilderCore:
                 "  description = CXX $out",
                 "",
             ]
-            if source_rc.is_file() and self.rc_exe:
+            if (source_rc.is_file() or (has_helper and helper_rc.is_file())) and self.rc_exe:
                 rc_cmd = (
                     f"{self._ninja_quote(self.rc_exe)} /nologo "
-                    f"/I{self._ninja_quote(self.source_dir)} /I{self._ninja_quote(self.cef_dir)} "
+                    f"/I{self._ninja_quote(self.source_dir)} /I{self._ninja_quote(helper_dir)} /I{self._ninja_quote(self.cef_dir)} "
                     f"/fo $out $in"
                 )
                 lines += [
@@ -979,6 +986,27 @@ class BuilderCore:
                 "  description = LINK $out",
                 "",
             ]
+            if has_helper:
+                cxx_exe_cmd = (
+                    f"{self._ninja_quote(active_comp)} /nologo /showIncludes /std:c++20 "
+                    f"{crt_flag} {opt_flag} /EHsc /DWIN32 /D_WINDOWS /DUNICODE /D_UNICODE {def_dbg} "
+                    f"/I{self._ninja_quote(self.source_dir)} /c $in /Fo$out"
+                )
+                link_exe_cmd = (
+                    f"{self._ninja_quote(self.link_exe)} /NOLOGO /SUBSYSTEM:WINDOWS /MACHINE:X64 "
+                    f"/STACK:8388608 /MANIFEST:NO /OUT:$out $in kernel32.lib user32.lib"
+                )
+                lines += [
+                    "rule cxx_exe",
+                    f"  command = {cxx_exe_cmd}",
+                    "  deps = msvc",
+                    "  description = CXX $out",
+                    "",
+                    "rule link_exe",
+                    f"  command = {link_exe_cmd}",
+                    "  description = LINK $out",
+                    "",
+                ]
 
             link_inputs = []
             for src in cpp_sources:
@@ -994,7 +1022,20 @@ class BuilderCore:
 
             implicit_libs = f" | {self._ninja_escape_path(libcef_wrapper_lib)} {self._ninja_escape_path(libcef_lib)}"
             lines.append(f"build cef_wrapper.dll: link {' '.join(link_inputs)}{implicit_libs}")
-            lines.append("default cef_wrapper.dll")
+
+            targets = ["cef_wrapper.dll"]
+            if has_helper:
+                lines.append(f"build cef_helper.obj: cxx_exe {self._ninja_escape_path(helper_cpp)}")
+                helper_inputs = ["cef_helper.obj"]
+                if helper_rc.is_file() and self.rc_exe:
+                    h_deps = [self._ninja_escape_path(p) for p in (self.source_dir / "thisdll.h", helper_dir / "cef_helper.manifest") if p.is_file()]
+                    h_imp = (" | " + " ".join(h_deps)) if h_deps else ""
+                    lines.append(f"build cef_helper.res: rc {self._ninja_escape_path(helper_rc)}{h_imp}")
+                    helper_inputs.append("cef_helper.res")
+                lines.append(f"build cef_helper.exe: link_exe {' '.join(helper_inputs)}")
+                targets.append("cef_helper.exe")
+
+            lines.append(f"default {' '.join(targets)}")
             lines.append("")
 
             ninja_text = "\n".join(l for l in lines if l is not None)
@@ -1003,8 +1044,8 @@ class BuilderCore:
             if old_ninja != ninja_text:
                 ninja_file.write_text(ninja_text, encoding="utf-8")
 
-            self.log(f"[BUILD] Compilando cef_wrapper.dll con Ninja ({len(cpp_sources)} fuentes)...")
-            self._run_streamed([self.ninja_exe, "cef_wrapper.dll"], cwd=cache_dir, prog_start=0.55, prog_end=0.82)
+            self.log(f"[BUILD] Compilando {' + '.join(targets)} con Ninja ({len(cpp_sources)} fuentes)...")
+            self._run_streamed([self.ninja_exe, *targets], cwd=cache_dir, prog_start=0.55, prog_end=0.82)
         else:
             # Fallback secuencial sin Ninja
             res_file = cache_dir / "cef_wrapper.res"
@@ -1048,11 +1089,31 @@ class BuilderCore:
             if res.returncode != 0:
                 self.log(res.stdout + "\n" + res.stderr)
                 res.check_returncode()
+            if has_helper:
+                h_obj = cache_dir / "cef_helper.obj"
+                h_res = cache_dir / "cef_helper.res"
+                if helper_rc.is_file() and self.rc_exe:
+                    subprocess.run([self.rc_exe, f"/I{self.source_dir}", f"/I{helper_dir}", "/fo", str(h_res), str(helper_rc)], check=True, capture_output=True, text=True, env=self.env)
+                subprocess.run([active_comp, "/std:c++20", "/MDd" if is_debug else "/MD", "/O2" if not is_debug else "/Od", "/EHsc", "/DWIN32", "/D_WINDOWS", "/DUNICODE", "/D_UNICODE", "/c", str(helper_cpp), f"/Fo{h_obj}"], check=True, capture_output=True, text=True, env=self.env)
+                hl = [self.link_exe, "/NOLOGO", "/SUBSYSTEM:WINDOWS", "/MACHINE:X64", "/STACK:8388608", "/MANIFEST:NO", f"/OUT:{staged_helper}", str(h_obj), "kernel32.lib", "user32.lib"]
+                if h_res.is_file():
+                    hl.append(str(h_res))
+                subprocess.run(hl, check=True, capture_output=True, text=True, env=self.env)
 
         # Copiar solo los binarios finales al output_dir (sin ensuciar con .obj/.res/.exp)
         if not staged_dll.is_file():
             raise RuntimeError(f"No se generó {staged_dll}")
         self._copy_if_changed(staged_dll, dll_out)
+        if has_helper and staged_helper.is_file():
+            self._copy_if_changed(staged_helper, helper_out)
+            # Quitar el bootstrap.exe viejo renombrado si existe
+            old_boot = self.output_dir / "cef_wrapper.exe"
+            if old_boot.is_file():
+                try:
+                    old_boot.unlink()
+                except OSError:
+                    pass
+            self.log(f"[OK] Helper propio: {helper_out} ({helper_out.stat().st_size // 1024} KB)")
         if self.profile.get("language", "python") in ("cpp", "ffi") and staged_lib.is_file():
             self._copy_if_changed(staged_lib, lib_out)
         # Limpiar residuos intermedios viejos si quedaron en output_dir de builds anteriores
@@ -1088,6 +1149,13 @@ class BuilderCore:
             for p in self.source_dir.iterdir():
                 if p.is_file() and p.suffix.lower() in (".h", ".hpp", ".cpp", ".rc"):
                     shutil.copy2(p, dst_src / p.name)
+            helper_src = self.source_dir / "helper"
+            if helper_src.is_dir():
+                dst_helper = dst_src / "helper"
+                dst_helper.mkdir(exist_ok=True)
+                for p in helper_src.iterdir():
+                    if p.is_file():
+                        shutil.copy2(p, dst_helper / p.name)
             self.log(f"[OK] Código fuente del wrapper copiado en {dst_src}")
 
         if lang == "python":
@@ -1198,7 +1266,8 @@ class BuilderCore:
             if src.is_file():
                 self._copy_if_changed(src, self.output_dir / fname)
 
-        if (cef_bin / "bootstrap.exe").is_file():
+        # Solo copiar bootstrap.exe si no compilamos nuestro propio cef_helper.exe
+        if not (self.output_dir / "cef_helper.exe").is_file() and (cef_bin / "bootstrap.exe").is_file():
             self._copy_if_changed(cef_bin / "bootstrap.exe", self.output_dir / "cef_wrapper.exe")
 
         if cef_res.is_dir():

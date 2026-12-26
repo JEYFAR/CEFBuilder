@@ -12,10 +12,12 @@
 
 | Function | Signature | Description |
 | --- | --- | --- |
-| `cefwrapper_initialize` | `int (const wchar_t* cache_path, const wchar_t* locale, int argc, const wchar_t** argv)` | Initializes CEF once per process. Sets both `cache_path` and `root_cache_path` to `cache_path`, forwards extra CLI switches from `argv[1..argc-1]` into `OnBeforeCommandLineProcessing` (e.g., `--disable-gpu`), points `browser_subprocess_path` to `<dll_dir>\cef_wrapper.exe`, and sets `no_sandbox = true`. Returns `1` on success, `0` on failure. |
+| `cefwrapper_initialize` | `int (const wchar_t* cache_path, const wchar_t* locale, int argc, const wchar_t** argv)` | Initializes CEF once per process. Sets both `cache_path` and `root_cache_path` to `cache_path`, forwards extra CLI switches from `argv[1..argc-1]` into `OnBeforeCommandLineProcessing` (e.g., `--disable-gpu`), points `browser_subprocess_path` to the custom path set via `cefwrapper_set_subprocess_path` (or `<dll_dir>\cef_helper.exe`, falling back to `<dll_dir>\cef_wrapper.exe`), and sets `no_sandbox = true`. Returns `1` on success, `0` on failure. |
 | `cefwrapper_do_message_loop_work` | `void (void)` | Pumps a single iteration of the CEF message loop. Call on the UI thread every ~10–16 ms. |
 | `cefwrapper_shutdown` | `void (void)` | Clears all callbacks, cancels active downloads, requests `CloseBrowser(true)` on every open browser, pumps `CefDoMessageLoopWork()` until `g_alive_browsers == 0` and `g_pending_creates == 0` (5 s safety timeout), releases `g_app`, and calls `CefShutdown()`. |
 | `cefwrapper_get_version` | `const char* (void)` | Queries `libcef.dll` at runtime via `cef_version_info(0..7)` and returns a static UTF-8 string such as `"CEF 156.0.31 / Chromium 156.0.8078.152"`. |
+| `cefwrapper_set_subprocess_path` | `void (const wchar_t* exe_path)` | Overrides `browser_subprocess_path` before `cefwrapper_initialize()` (e.g., a renamed helper like `MyAppHelper.exe` or a single-executable host). Pass `NULL`/`L""` to restore auto-detection (`cef_helper.exe`). |
+| `cefwrapper_execute_process` | `int (void* hinstance)` | Runs `CefExecuteProcess(CefMainArgs(hinstance), new SimpleApp(), nullptr)` for custom subprocess helpers (such as `cef_helper.exe` or a single-executable app) without needing CEF's `bootstrap.exe`. Make sure `chrome_elf.dll` is loaded first in the subprocess. |
 
 ---
 

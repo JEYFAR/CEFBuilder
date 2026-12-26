@@ -60,11 +60,11 @@ What **`2 · Compilar`** does automatically:
 1. **Patches CEF's `cmake/cef_variables.cmake`:** switches `"/MT"` to `"/MD"` to match Python's dynamic CRT, disables `/WX`, and adds `clang-cl` warning suppressions.
 2. **Builds `libcef_dll_wrapper.lib` (incremental Ninja):** skips CMake reconfiguration whenever `build.ninja` and `CMakeCache.txt` already match the compiler and build config.
 3. **Auto-patches `thisdll.h`:** reads `CEF_VERSION_MAJOR/MINOR/PATCH` from the selected CEF's `include/cef_version.h` so `version.rc` and `cef_wrapper.dll` always embed the exact CEF version.
-4. **Builds `cef_wrapper.dll` with parallel incremental Ninja:**
-   - Generates `<cef_dir>/build/cef_wrapper_<config>/build.ninja` with `deps = msvc` (`/showIncludes`) so all `*.cpp` files and `version.rc` compile in parallel and track header changes automatically.
+4. **Builds `cef_wrapper.dll` + custom `cef_helper.exe` (~53 KB) with parallel incremental Ninja:**
+   - Generates `<cef_dir>/build/cef_wrapper_<config>/build.ninja` with `deps = msvc` (`/showIncludes`) so all `*.cpp` files, `version.rc`, and `helper/cef_helper.cpp` + `helper/cef_helper.rc` (with Win10/11 manifest + `logo.ico` + `/STACK:8388608`) compile in parallel and track header changes automatically.
    - Intermediate files (`.obj`, `.res`, `.exp`, `.ninja_deps`) stay isolated per CEF version & config inside `<cef_dir>/build/` — never cluttering your `output/` directory.
    - Rebuilds with no changes finish in ~2 s (`ninja: no work to do.`).
-5. **Differential runtime & module sync:** copies only changed runtime binaries (`libcef.dll`, `chrome_elf.dll`, `snapshot_blob.bin` / `v8_context_snapshot.bin`, `.pak`, `locales/`, `bootstrap.exe` → `cef_wrapper.exe`), removes stale cross-version artifacts, and exports your selected bindings, modules, and demo.
+5. **Differential runtime & module sync:** copies only changed runtime binaries (`libcef.dll`, `chrome_elf.dll`, `snapshot_blob.bin` / `v8_context_snapshot.bin`, `.pak`, `locales/`), uses your custom `cef_helper.exe` instead of CEF's 4.1 MB `bootstrap.exe`, removes stale cross-version artifacts, and exports your selected bindings, modules, and demo.
 
 ---
 

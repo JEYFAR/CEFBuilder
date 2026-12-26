@@ -12,7 +12,7 @@ CEFBuilder automatiza la descarga de builds oficiales de CEF, el parcheo de CMak
 
 | Guía | Español | English |
 | --- | --- | --- |
-| **Referencia ABI C** (`cef_wrapper.h`, 49 exports, 10 callbacks + esquemas propios) | [docs/API_C_ES.md](docs/API_C_ES.md) | [docs/API_C.md](docs/API_C.md) |
+| **Referencia ABI C** (`cef_wrapper.h`, 51 exports, 10 callbacks + esquemas propios) | [docs/API_C_ES.md](docs/API_C_ES.md) | [docs/API_C.md](docs/API_C.md) |
 | **Referencia API Python** (`cef_bindings.py` y `browser_widget.py`) | [docs/API_PYTHON_ES.md](docs/API_PYTHON_ES.md) | [docs/API_PYTHON.md](docs/API_PYTHON.md) |
 | **Arquitectura y Extensibilidad** (subprocesos, Alloy, `cefsimple`) | [docs/ARCHITECTURE_ES.md](docs/ARCHITECTURE_ES.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Compilación y Troubleshooting** (`build.py`, Ninja/Clang, errores) | [docs/BUILDING_ES.md](docs/BUILDING_ES.md) | [docs/BUILDING.md](docs/BUILDING.md) |

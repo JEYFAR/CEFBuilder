@@ -17,6 +17,9 @@
 
 namespace fs = std::filesystem;
 
+static std::mutex g_subprocess_mutex;
+static std::wstring g_subprocess_path;
+
 // ---------- Callback setters ----------
 extern "C" CEF_API void cefwrapper_set_fullscreen_callback(FullscreenCallback callback) { g_fullscreen_callback.store(callback); }
 extern "C" CEF_API void cefwrapper_set_favicon_callback(FaviconCallback callback) { g_favicon_callback.store(callback); }
@@ -126,6 +129,18 @@ extern "C" CEF_API const char* cefwrapper_get_version() {
     return s_version.c_str();
 }
 
+extern "C" CEF_API void cefwrapper_set_subprocess_path(const wchar_t* exe_path) {
+    std::lock_guard<std::mutex> lk(g_subprocess_mutex);
+    g_subprocess_path = (exe_path && exe_path[0]) ? std::wstring(exe_path) : L"";
+}
+
+extern "C" CEF_API int cefwrapper_execute_process(void* hinstance) {
+    HINSTANCE hInst = hinstance ? reinterpret_cast<HINSTANCE>(hinstance) : GetModuleHandleW(nullptr);
+    CefMainArgs main_args(hInst);
+    CefRefPtr<CefApp> app = new SimpleApp();
+    return CefExecuteProcess(main_args, app, nullptr);
+}
+
 extern "C" CEF_API int cefwrapper_initialize(const wchar_t* cache_path, const wchar_t* locale, int argc, const wchar_t** argv) {
     if (g_cef_initialized.load()) return 1;
     g_shutting_down.store(false);
@@ -155,7 +170,21 @@ extern "C" CEF_API int cefwrapper_initialize(const wchar_t* cache_path, const wc
         }
     }
 
-    fs::path subprocess_path = dll_dir / "cef_wrapper.exe";
+    fs::path subprocess_path;
+    {
+        std::lock_guard<std::mutex> lk(g_subprocess_mutex);
+        if (!g_subprocess_path.empty()) {
+            subprocess_path = fs::path(g_subprocess_path);
+        }
+    }
+    if (subprocess_path.empty()) {
+        fs::path custom_helper = dll_dir / "cef_helper.exe";
+        if (fs::exists(custom_helper)) {
+            subprocess_path = custom_helper;
+        } else {
+            subprocess_path = dll_dir / "cef_wrapper.exe";
+        }
+    }
 
     CefSettings settings;
     if (cache_path && wcslen(cache_path) > 0) {

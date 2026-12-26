@@ -85,6 +85,8 @@ CEF_API int         cefwrapper_initialize(const wchar_t* cache_path, const wchar
 CEF_API void        cefwrapper_do_message_loop_work(void);
 CEF_API void        cefwrapper_shutdown(void);
 CEF_API const char* cefwrapper_get_version(void);
+CEF_API void        cefwrapper_set_subprocess_path(const wchar_t* exe_path);
+CEF_API int         cefwrapper_execute_process(void* hinstance);
 
 // --- Browser management ---
 CEF_API int         cefwrapper_create_browser(cefw_uint64 parent_win_id, const char* url, int w, int h);

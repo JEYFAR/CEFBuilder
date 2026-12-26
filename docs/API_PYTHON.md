@@ -11,7 +11,7 @@ CEFBuilder provides two Python layers:
 ## 1. `cef_bindings.py` (Universal, GUI-agnostic)
 
 ### Module Helpers
-- `load_cef_dll(dll_path=None) -> CDLL | None`: Loads `cef_wrapper.dll` (calling `os.add_dll_directory` on Windows) and maps all 49 `argtypes`/`restype` signatures.
+- `load_cef_dll(dll_path=None) -> CDLL | None`: Loads `cef_wrapper.dll` (calling `os.add_dll_directory` on Windows) and maps all 51 `argtypes`/`restype` signatures.
 - `cef`: Auto-loaded default `CDLL` instance (or `None` if `cef_wrapper.dll` is missing next to the script/executable).
 - `decode_cstr(ptr) -> str`: Safely decodes `bytes | None` from C callbacks as UTF-8.
 
@@ -26,6 +26,8 @@ Manages the process-wide CEF lifecycle and keeps `ctypes.CFUNCTYPE` references a
 | `pump()` | Calls `cefwrapper_do_message_loop_work()`. Call every ~10–16 ms on the UI thread. |
 | `shutdown()` | Closes all open browsers cleanly, pumps until `OnBeforeClose` finishes, and shuts down CEF. |
 | `get_version() -> str` | Returns the live CEF & Chromium version reported by `cef_wrapper.dll` (e.g. `"CEF 156.0.31 / Chromium 156.0.8078.152"`). |
+| `set_subprocess_path(exe_path: str)` | Overrides the subprocess executable before `initialize()` (e.g. a renamed `MyAppHelper.exe` or `sys.executable` in a frozen `--onedir` app). |
+| `execute_process(hinstance=0) -> int` | Delegates a subprocess entry directly to `cefwrapper_execute_process` (load `chrome_elf.dll` first). |
 | `create_view(parent_hwnd, url="https://www.google.com", x=0, y=0, width=800, height=600) -> CEFBrowserView \| None` | Creates and attaches a child browser to `parent_hwnd`. |
 | `set_download_dir(dir_path)` | Sets automatic download folder (`""` restores native Save As dialog). |
 | `cancel_download(download_id)` | Cancels an active download by ID. |
@@ -89,6 +91,15 @@ def scheme_handler(method, url, body):
 host.register_scheme("myapp", scheme_handler)
 host.initialize("./userdata", locale="en-US")
 ```
+
+> **Single-Executable Frozen App Tip (PyInstaller `--onedir` / Nuitka):** Instead of shipping `cef_helper.exe`, a frozen `.exe` with a Windows 10/11 compatibility manifest can point `host.set_subprocess_path(sys.executable)` to itself and handle subprocesses at the very top of `main()` (before importing GUI frameworks):
+> ```python
+> if any(a.startswith("--type=") for a in sys.argv[1:]):
+>     os.add_dll_directory(app_dir)
+>     ctypes.WinDLL(os.path.join(app_dir, "chrome_elf.dll"))
+>     sys.exit(cef_bindings.CEFHost().execute_process())
+> ```
+> *(For lower RAM usage—~11 MB saved per subprocess—keeping the 53 KB native `cef_helper.exe` is still recommended.)*
 
 > **Windows Taskbar Icon Tip:** When running via `python`/`py`, call `ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID("your.app.id")` before creating windows so Windows displays your window's `WM_SETICON` (favicon) in the taskbar instead of the default Python icon.
 
